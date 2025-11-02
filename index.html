@@ -1,0 +1,144 @@
+
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>TecnoBio Quiz</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg1:#07121a;--bg2:#0b2327;--card:#0e1b20;--accent:#39d2b4;--accent-2:#2aa6b8;--muted:#99a6ad;--glass: rgba(255,255,255,0.03);}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(180deg,var(--bg1),var(--bg2));font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial;color:#d7eef0;}
+header{text-align:center;padding:28px 20px}
+.logo{display:inline-block;width:260px;max-width:80%;}
+.site-title{font-size:28px;margin-top:8px;color:transparent;background:linear-gradient(90deg,var(--accent-2),var(--accent));-webkit-background-clip:text;background-clip:text;font-weight:700}
+main{max-width:900px;margin:12px auto;padding:20px}
+.quiz-wrap{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;padding:18px;box-shadow:0 8px 30px rgba(2,8,10,0.6);}
+.question-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.question-card{background:var(--card);padding:20px;border-radius:10px;border:1px solid rgba(255,255,255,0.02);}
+.question-text{font-size:18px;margin:0 0 12px;color:#dff8f0}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.choice-btn{background:var(--glass);border:1px solid rgba(255,255,255,0.03);padding:12px;border-radius:8px;text-align:left;cursor:pointer;font-weight:600;color:#cfeee8}
+.choice-btn.correct{border-color:rgba(23,201,100,0.18);background:linear-gradient(180deg, rgba(23,201,100,0.04), rgba(23,201,100,0.01))}
+.choice-btn.wrong{border-color:rgba(255,92,119,0.18);background:linear-gradient(180deg, rgba(255,92,119,0.03), rgba(255,92,119,0.01))}
+.controls{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
+.btn{padding:8px 12px;border-radius:8px;border:0;cursor:pointer;font-weight:700}
+.btn.secondary{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+.btn.primary{background:linear-gradient(90deg,var(--accent-2),var(--accent));color:#042825}
+.score{font-size:16px;font-weight:700;color:var(--accent);}
+.footer-note{margin-top:12px;color:var(--muted);font-size:13px}
+@media(max-width:720px){.choices{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+  <header>
+    <img src="logo.png" class="logo" alt="TecnoBio logo">
+    <div class="site-title">TecnoBio Quiz</div>
+  </header>
+  <main>
+    <div class="quiz-wrap">
+      <div class="question-header">
+        <div>
+          <div class="counter">Pergunta <span id="current">1</span> de <span id="total">10</span></div>
+        </div>
+        <div style="text-align:right">
+          <div class="score">Pontuação: <span id="score">0</span></div>
+          <div class="footer-note">200 perguntas no banco — atualize a página para nova seleção de 10 perguntas</div>
+        </div>
+      </div>
+      <div class="question-card">
+        <div id="questionText" class="question-text">Carregando...</div>
+        <div id="choices" class="choices"></div>
+        <div class="controls">
+          <button id="prevBtn" class="btn secondary">Anterior</button>
+          <button id="nextBtn" class="btn primary">Próxima</button>
+        </div>
+      </div>
+      <div style="margin-top:10px;color:var(--muted);font-size:13px">
+        <span id="resultSummary"></span>
+      </div>
+    </div>
+  </main>
+<script src="data.js"></script>
+<script>
+const TOTAL_PER_ROUND = 10;
+let pool = [];
+
+for (const it of ALL_QUESTIONS.questions) {
+  pool.push({q: it.question, correct: it.correct, distractors: it.distractors});
+}
+
+function pickRound() {
+  const idxs = Array.from({length: pool.length}, (_,i)=>i);
+  for (let i = idxs.length-1; i>0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [idxs[i], idxs[j]] = [idxs[j], idxs[i]];
+  }
+  return idxs.slice(0, TOTAL_PER_ROUND).map(i => pool[i]);
+}
+
+let roundQuestions = [];
+let currentIndex = 0;
+let score = 0;
+let answered = Array(TOTAL_PER_ROUND).fill(false);
+
+function shuffleArray(a) {
+  for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+}
+
+function renderQuestion(){
+  const obj = roundQuestions[currentIndex];
+  document.getElementById('questionText').textContent = obj.q;
+  document.getElementById('current').textContent = currentIndex+1;
+  document.getElementById('total').textContent = TOTAL_PER_ROUND;
+  const choicesDiv = document.getElementById('choices');
+  choicesDiv.innerHTML = '';
+  const choices = [obj.correct, ...obj.distractors.slice(0,3)];
+  shuffleArray(choices);
+  obj._renderedCorrectIndex = choices.indexOf(obj.correct);
+  choices.forEach((c,i)=>{
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn' + (answered[currentIndex] ? ' disabled' : '');
+    btn.dataset.index = i;
+    btn.innerText = c;
+    btn.addEventListener('click', ()=> selectChoice(i, btn));
+    choicesDiv.appendChild(btn);
+  });
+  updateScore();
+}
+
+function selectChoice(choiceIndex, btnEl) {
+  if (answered[currentIndex]) return;
+  const obj = roundQuestions[currentIndex];
+  const buttons = document.querySelectorAll('.choice-btn');
+  buttons.forEach(b=>b.classList.add('disabled'));
+  if (choiceIndex === obj._renderedCorrectIndex) {
+    btnEl.classList.add('correct');
+    score++;
+  } else {
+    btnEl.classList.add('wrong');
+    buttons.forEach(b=>{ if (parseInt(b.dataset.index) === obj._renderedCorrectIndex) b.classList.add('correct'); });
+  }
+  answered[currentIndex] = true;
+  updateScore();
+}
+
+function updateScore(){ document.getElementById('score').textContent = score; }
+
+document.getElementById('prevBtn').addEventListener('click', ()=>{ if (currentIndex>0) { currentIndex--; renderQuestion(); } });
+document.getElementById('nextBtn').addEventListener('click', ()=>{ if (currentIndex<TOTAL_PER_ROUND-1) { currentIndex++; renderQuestion(); } else { showSummary(); } });
+
+function showSummary(){
+  const correct = score;
+  const summary = `Você acertou ${correct} de ${TOTAL_PER_ROUND} perguntas. Atualize a página para novas perguntas.`;
+  document.getElementById('resultSummary').textContent = summary;
+}
+
+window.addEventListener('load', ()=>{
+  roundQuestions = pickRound();
+  renderQuestion();
+});
+</script>
+</body>
+</html>

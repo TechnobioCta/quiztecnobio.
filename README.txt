@@ -1,0 +1,1 @@
+Quiz TecnoBio - 200 perguntas. Atualize a página para obter 10 perguntas aleatórias. Feito por ChatGPT.
